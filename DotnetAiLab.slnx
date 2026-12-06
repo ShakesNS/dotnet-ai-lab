@@ -3,5 +3,6 @@
     <Project Path="src/AiLab.ChatBasics/AiLab.ChatBasics.csproj" />
     <Project Path="src/AiLab.Shared/AiLab.Shared.csproj" />
     <Project Path="src/AiLab.StructuredOutput/AiLab.StructuredOutput.csproj" />
+    <Project Path="src/AiLab.ToolCalling/AiLab.ToolCalling.csproj" />
   </Folder>
 </Solution>
