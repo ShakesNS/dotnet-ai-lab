@@ -6,7 +6,7 @@ namespace AiLab.StructuredOutput;
 /// Bir yorumu analiz eder. Gecersiz cevap gelirse modele hatasini soyleyip
 /// tekrar dener (self-correction).
 /// </summary>
-internal sealed class YorumAnalizci(IChatClient chat, ChatOptions options)
+public sealed class YorumAnalizci(IChatClient chat, ChatOptions options)
 {
     private const string SystemPrompt = """
         Sen bir restoran yorum analiz sistemisin.
@@ -60,7 +60,7 @@ internal sealed class YorumAnalizci(IChatClient chat, ChatOptions options)
 }
 
 /// <summary>Analizin sonucu: ya gecerli bir nesne, ya da sebebiyle birlikte basarisizlik.</summary>
-internal sealed record AnalizSonucu(YorumAnalizi? Analiz, int DenemeSayisi, string? Hata, string? HamCevap = null)
+public sealed record AnalizSonucu(YorumAnalizi? Analiz, int DenemeSayisi, string? Hata, string? HamCevap = null)
 {
     public bool BasariliMi => Analiz is not null;
 

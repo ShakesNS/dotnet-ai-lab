@@ -10,7 +10,7 @@ namespace AiLab.StructuredOutput;
 // girdinin kaynagi kullanici degil, LLM.
 // ---------------------------------------------------------------------------
 
-internal static class Dogrulama
+public static class Dogrulama
 {
     /// <summary>
     /// Sorun varsa aciklamasini, yoksa null dondurur.

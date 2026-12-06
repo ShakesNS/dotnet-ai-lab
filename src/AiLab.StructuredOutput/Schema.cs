@@ -11,7 +11,7 @@ namespace AiLab.StructuredOutput;
 // Modelin bilmesini istedigin her kural buraya yazilmali.
 // ---------------------------------------------------------------------------
 
-internal sealed class YorumAnalizi
+public sealed class YorumAnalizi
 {
     [Description("Yorumun genel duygu tonu. Sikayet iceriyorsa Olumsuz.")]
     [JsonPropertyName("duygu")]
@@ -23,6 +23,10 @@ internal sealed class YorumAnalizi
     [JsonPropertyName("kategori")]
     public required Kategori Kategori { get; set; }
 
+    // Onceki tanim "musteriyi kaybetme riski" diyordu. Eval gosterdi ki bu
+    // cok genis: fiyat sikayetine de acil dedi. Tanimi daralttik.
+    // DERS: Model tutarli bicimde "yanlis" yapiyorsa once ETIKETINI ve
+    // TANIMINI supheli gor, modeli degil.
     [Description("Isletme sahibinin ACILEN mudahale etmesi gerekiyorsa true. " +
                  "Hijyen sorunu, musteriyi kaybetme riski veya yonetim ilgisizligi varsa true.")]
     [JsonPropertyName("acilMudahale")]
@@ -58,10 +62,10 @@ internal sealed class YorumAnalizi
 // Enum semaya METIN olarak gidiyor. O yuzden isimler modele anlam tasimali:
 // "Uc" bir sey anlatmaz, "Orta" anlatir.
 // Sayisal degerler bizim icin: (int)Puan.Iyi == 4, ortalama alabiliyoruz.
-internal enum Puan { Berbat = 1, Kotu = 2, Ortalama = 3, Guzel = 4, Mukemmel = 5 }
+public enum Puan { Berbat = 1, Kotu = 2, Ortalama = 3, Guzel = 4, Mukemmel = 5 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<Duygu>))]
-internal enum Duygu { Olumlu, Notr, Olumsuz }
+public enum Duygu { Olumlu, Notr, Olumsuz }
 
 [JsonConverter(typeof(JsonStringEnumConverter<Kategori>))]
-internal enum Kategori { Yemek, Servis, Fiyat, Temizlik, Diger }
+public enum Kategori { Yemek, Servis, Fiyat, Temizlik, Diger }

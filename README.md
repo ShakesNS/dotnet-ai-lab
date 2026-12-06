@@ -44,7 +44,7 @@ dotnet user-secrets set "OpenAI:ApiKey" "<key>" --project src\AiLab.ChatBasics
 | 3 | `AiLab.ToolCalling` | Modele C# metodu çağırtma | ✅ |
 | 4 | `AiLab.Resilience` | Cache, timeout, özel ara katman (DelegatingChatClient) | ✅ |
 | 5 | `AiLab.Rag` | Embedding + vektör arama ile kendi verini kullandırma | ✅ |
-| 6 | `AiLab.Evals` | Cevap kalitesini ölçme | ⬜ |
+| 6 | `AiLab.Evals` | Cevap kalitesini ölçme, tutarlılık, A/B karşılaştırma | ✅ |
 
 ## Temel kavramlar
 
@@ -162,3 +162,29 @@ Denenip **işe yaramayan** müdahaleler: soruya görev talimatı öneki eklemek,
 Yanlış parça getirildiğinde model doğru cevap veremez. Bu durumda doğru davranış uydurmak değil, bilmediğini söylemektir — system prompt'a şu satır eklenerek sağlandı:
 
 > Verilen bilgilerde cevap yoksa "Bu konuda bilgim yok" de, tahmin etme.
+
+### Eval: ölçmeden değiştirme
+
+8 örnekli bir test seti, her biri 3 kez çalıştırılıyor (24 çalıştırma).
+
+```
+Duygu          : 24/24  = %100
+Kategori       : 22/24  =  %92
+Acil mudahale  : 20/24  =  %83
+Tutarlılık     : 3 çalıştırmada tüm örnekler aynı duygu sonucunu verdi
+```
+
+Alan bazında kırılım şart: "genel başarı %92" deseydik, `Duygu`'nun kusursuz, sorunun başka alanlarda olduğunu göremezdik.
+
+**Ölçülen bir karşılaştırma.** `AcilMudahale` alanının şemadaki tanımı daraltıldı — daha net, hangi durumların acil *olmadığını* da sayan bir metin yazıldı. Sonuç:
+
+| Tanım | İsabet |
+|---|---|
+| Geniş: "hijyen, müşteriyi kaybetme riski, yönetim ilgisizliği" | **%83** |
+| Dar: "sadece şu üç durum... fiyat/bekleme acil değildir" | %75 |
+
+İnsan gözüne daha iyi görünen metin, ölçümde daha kötü çıktı. Eski tanım korundu.
+
+**Deney kuralı:** Tek seferde tek değişken. İlk denemede hem şema tanımı hem test seti etiketi aynı anda değiştirildi ve ölçüm yorumlanamaz hale geldi.
+
+**Model tutarlı biçimde "yanlış" yapıyorsa önce kendi etiketinden şüphelen.** Fiyat şikayetine üç çalıştırmada da "acil" diyen model kararsız değildi; şemadaki tanıma uyuyordu. Hatalı olan tanımdı.
