@@ -17,11 +17,11 @@ internal static class Dogrulama
     /// </summary>
     public static string? Kontrol(YorumAnalizi a)
     {
-        // Puan artik enum. Sema bunu ZORLADIGI icin buraya normalde hic
-        // gecersiz deger gelmez. Yine de savunma amacli duruyor:
-        // sema degisebilir, saglayici degisebilir.
-        if (!Enum.IsDefined(a.Puan))
-            return $"Tanimsiz puan degeri: {(int)a.Puan}";
+        // Puan kontrolu kaldirildi: artik modelden gelmiyor, kodda
+        // hesaplaniyor (bkz. YorumAnalizi.Puan). Hesapladigimiz deger
+        // her zaman gecerli oldugu icin dogrulanacak bir sey yok.
+        //
+        // DERS: Modele sorulan alan sayisi azaldikca dogrulama kodu da azalir.
 
         if (string.IsNullOrWhiteSpace(a.Ozet))
             return "Ozet bos geldi";

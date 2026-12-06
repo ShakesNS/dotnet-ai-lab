@@ -23,21 +23,6 @@ internal sealed class YorumAnalizi
     [JsonPropertyName("kategori")]
     public required Kategori Kategori { get; set; }
 
-    // ONCE: public int Puan  -> model 0 dondurebiliyordu, cunku integer'in
-    //                           minimum/maximum kurali ZORLANMIYOR.
-    // SIMDI: enum            -> model sadece listedeki degerleri uretebilir.
-    // DIKKAT: Enum metin olarak gittigi icin aciklama da secenek ISIMLERINDEN
-    // bahsetmeli. Once "1 = cok kotu, 5 = cok iyi" yaziyordu; model sayi
-    // gormedigi icin dordune de "Iyi" dedi.
-    [Description("Musterinin genel memnuniyeti. " +
-                 "Berbat = musteri ofkeli, bir daha gelmeyecegini soyluyor. " +
-                 "Kotu = belirgin sikayet var. " +
-                 "Ortalama = ne memnun ne sikayetci. " +
-                 "Guzel = memnun. " +
-                 "Mukemmel = cok memnun, aciktan oveyor.")]
-    [JsonPropertyName("puan")]
-    public required Puan Puan { get; set; }
-
     [Description("Isletme sahibinin ACILEN mudahale etmesi gerekiyorsa true. " +
                  "Hijyen sorunu, musteriyi kaybetme riski veya yonetim ilgisizligi varsa true.")]
     [JsonPropertyName("acilMudahale")]
@@ -46,6 +31,28 @@ internal sealed class YorumAnalizi
     [Description("Yorumun ozeti. EN FAZLA 10 KELIME. Tek cumle, acikla degil ozetle.")]
     [JsonPropertyName("ozet")]
     public required string Ozet { get; set; }
+
+    // ---------------------------------------------------------------------
+    // MODELDEN ISTENMEYEN ALAN
+    //
+    // Puan'i modelden istiyorduk ve 4/4 yanlis geliyordu: "duygu": "Olumsuz"
+    // derken ayni cevapta "puan": "Mukemmel" yaziyordu.
+    //
+    // Oysa Duygu ve AcilMudahale zaten dogru geliyor. Puan bunlardan
+    // turetilebilir - yani modele sormaya hic gerek yok.
+    //
+    // [JsonIgnore] bu alani semadan tamamen cikarir: model bu soruyu gormez.
+    // Sonuc: hata ihtimali sifir, cevap daha kisa, uretim daha hizli.
+    // ---------------------------------------------------------------------
+    [JsonIgnore]
+    public Puan Puan => (Duygu, AcilMudahale) switch
+    {
+        (Duygu.Olumsuz, true) => Puan.Berbat,
+        (Duygu.Olumsuz, false) => Puan.Kotu,
+        (Duygu.Notr, _) => Puan.Ortalama,
+        (Duygu.Olumlu, _) => Puan.Guzel,
+        _ => Puan.Ortalama
+    };
 }
 
 // Enum semaya METIN olarak gidiyor. O yuzden isimler modele anlam tasimali:
