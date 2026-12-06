@@ -51,6 +51,25 @@ public static class ChatClientFactory
     }
 
     /// <summary>
+    /// Embedding uretecini olusturur.
+    ///
+    /// DIKKAT: Bu AYRI bir modeldir. Chat modeli metin uretir,
+    /// embedding modeli metni sayi listesine (vektore) cevirir.
+    /// Ikisi farkli isler yapar, birbirinin yerine kullanilamaz.
+    /// </summary>
+    public static (IEmbeddingGenerator<string, Embedding<float>> Generator, string Model)
+        CreateEmbeddingGenerator(IConfiguration config)
+    {
+        var model = config["Ollama:EmbeddingModel"] ?? "bge-m3";
+        var endpoint = config["Ollama:Endpoint"] ?? "http://localhost:11434";
+
+        IEmbeddingGenerator<string, Embedding<float>> generator =
+            new OllamaApiClient(new Uri(endpoint), model);
+
+        return (generator, model);
+    }
+
+    /// <summary>
     /// Adim projelerinin ortak varsayilan ayarlari.
     /// Dusuk temperature = tutarli ve tahmin edilebilir cikti.
     /// </summary>

@@ -41,9 +41,9 @@ dotnet user-secrets set "OpenAI:ApiKey" "<key>" --project src\AiLab.ChatBasics
 |---|---|---|---|
 | 1 | `AiLab.ChatBasics` | Temel çağrı, streaming, token ve süre ölçümü, `ChatOptions` | ✅ |
 | 2 | `AiLab.StructuredOutput` | JSON schema ile tip güvenli çıktı, doğrulama, retry | ✅ |
-| 3 | `AiLab.ToolCalling` | Modele C# metodu çağırtma | ⬜ |
-| 4 | `AiLab.Resilience` | Timeout, retry, rate limit, logging middleware | ⬜ |
-| 5 | `AiLab.Rag` | Embedding + vektör arama ile kendi verini kullandırma | ⬜ |
+| 3 | `AiLab.ToolCalling` | Modele C# metodu çağırtma | ✅ |
+| 4 | `AiLab.Resilience` | Cache, timeout, özel ara katman (DelegatingChatClient) | ✅ |
+| 5 | `AiLab.Rag` | Embedding + vektör arama ile kendi verini kullandırma | ✅ |
 | 6 | `AiLab.Evals` | Cevap kalitesini ölçme | ⬜ |
 
 ## Temel kavramlar
@@ -118,3 +118,47 @@ Modelin verdiği her somut bilgi (paket adı, komut parametresi, API metodu) do�
 ## Lisans
 
 MIT
+
+## Adım 3-5'te ölçülenler
+
+### Tool calling: 0/3 → 3/3
+
+Aynı üç soru önce araçsız, sonra araçlarla soruldu.
+
+| | Araçsız | Araçlarla |
+|---|---|---|
+| Doğru cevap | 0/3 | 3/3 |
+| Uydurma | 2 kez | 0 |
+
+Araçsızken, stoğu sıfır olan ürüne "mevcut" dedi ve menüde olmayan bir ürünü fiyatıyla birlikte uydurdu. Araçlarla, hangi metodun çağrılacağına model kendi karar verdi.
+
+**Çok kiracılı sistemlerde:** Kiracı kimliği metot parametresi değil, sınıf alanı olmalıdır. Model parametreleri görür, sınıf alanlarını görmez — böylece başkasının verisini isteyemez.
+
+### Cache: 3180 ms → 0 ms
+
+Aynı soru üç kez soruldu; modele yalnızca bir kez gidildi.
+
+`IChatClient` bir pipeline'dır; `DelegatingChatClient` ile kendi katmanını yazabilirsin. `HttpClient`'ın `DelegatingHandler`'ı ile aynı fikir.
+
+Cache anahtarı tüm istektir — tek kelime değişirse cache miss olur. Sabit ve tekrarlayan sorularda işe yarar, kullanıcıya özel cevaplarda kullanılmamalıdır.
+
+### RAG: embedding modeli seçimi belirleyici
+
+Türkçe bir bilgi tabanında aynı soru, iki farklı embedding modeliyle:
+
+| Model | Doğru parçanın sırası | Skoru |
+|---|---|---|
+| `qwen3-embedding:0.6b` | 4. / 8 | 0,226 |
+| `bge-m3` | **1. / 8** | **0,646** |
+
+Doğru model ile doğru parça belirgin şekilde öne çıkıyor; yanlış model ile alakasız parçaların altında kalıyor.
+
+Denenip **işe yaramayan** müdahaleler: soruya görev talimatı öneki eklemek, metinleri ASCII yerine düzgün Türkçe yazmak. İkisi de skorları bir miktar değiştirdi ama sıralamayı düzeltmedi.
+
+**Sonuç:** RAG kalitesi önce embedding modeline bağlıdır. Prompt ayarıyla telafi edilmez. Modeli kendi dilinde ve kendi verinle test et.
+
+### RAG'in zayıf halkası model değil, arama
+
+Yanlış parça getirildiğinde model doğru cevap veremez. Bu durumda doğru davranış uydurmak değil, bilmediğini söylemektir — system prompt'a şu satır eklenerek sağlandı:
+
+> Verilen bilgilerde cevap yoksa "Bu konuda bilgim yok" de, tahmin etme.
