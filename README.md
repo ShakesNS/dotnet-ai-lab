@@ -1,26 +1,24 @@
-# DotnetAiLab
+# dotnet-ai-lab
 
-.NET ile LLM / AI uygulama geliştirmeyi adım adım öğrenmek için kurulmuş çalışma projesi.
-Her adım kendi konsol uygulaması olarak `src/` altında duruyor.
+.NET ile LLM (büyük dil modeli) uygulama geliştirmeyi adım adım öğrenmek için hazırlanmış örnek proje.
 
-## Amaç
+Her adım, bağımsız çalışan bir konsol uygulaması olarak `src/` altında duruyor. Örnek senaryo olarak **restoran yorumu analizi** kullanılıyor: serbest metin hâlindeki müşteri yorumlarını, kodla işlenebilir yapılandırılmış veriye çevirmek.
 
-Sağlayıcıya bağımlı olmayan, `IChatClient` soyutlaması üzerinden çalışan,
-production'da işe yarayacak pratikleri (maliyet ölçümü, structured output,
-tool calling, RAG, eval) sırayla öğrenmek.
+```
+"45 dakika bekledik, garson bir kere bile uğramadı"
+                    ↓
+{ duygu: Olumsuz, kategori: Servis, puan: Kotu, acilMudahale: true }
+```
+
+Sol taraf kodla işlenemez, sağ taraf işlenebilir. Projenin konusu bu dönüşümü güvenilir biçimde yapmak.
 
 ## Ortam
 
-- .NET SDK 10
-- Sağlayıcı: **Ollama** (lokal, ücretsiz, limitsiz)
-  - Model: `qwen3.5:9b`
-  - Endpoint: `http://localhost:11434`
-- Paketler: `Microsoft.Extensions.AI` 11.0.1, `OllamaSharp` 5.5.2
+- .NET 10
+- [Ollama](https://ollama.com) + `qwen3.5:9b` — lokal çalışır, ücretsiz, API anahtarı gerekmez
+- `Microsoft.Extensions.AI` + `OllamaSharp`
 
-> **Not:** Proje ilk olarak GitHub Models ile kurulmuştu. O servis
-> **30 Temmuz 2026'da kapatıldı**, bu yüzden Ollama'ya geçildi. Geçiş sırasında
-> iş mantığında tek satır değişmedi — sadece `CreateChatClient` fabrikası.
-> `IChatClient` soyutlamasının varlık sebebi tam olarak budur.
+Sağlayıcı seçimi tek yerde: [`ChatClientFactory.cs`](src/AiLab.Shared/ChatClientFactory.cs). Projenin geri kalanı yalnızca `IChatClient` arayüzünü görür, hangi sağlayıcının kullanıldığını bilmez.
 
 ## Kurulum
 
@@ -30,7 +28,7 @@ ollama pull qwen3.5:9b
 dotnet run --project src\AiLab.ChatBasics
 ```
 
-Bulut sağlayıcıya geçmek istersen, kodda değişiklik yok, sadece ayar:
+Bulut sağlayıcıya geçmek için kodda değişiklik gerekmez:
 
 ```powershell
 dotnet user-secrets set "Provider" "openai" --project src\AiLab.ChatBasics
@@ -41,29 +39,29 @@ dotnet user-secrets set "OpenAI:ApiKey" "<key>" --project src\AiLab.ChatBasics
 
 | # | Proje | Konu | Durum |
 |---|---|---|---|
-| 1 | `AiLab.ChatBasics` | Temel çağrı, streaming, token/maliyet ölçümü, ChatOptions | ✅ |
-| 2 | `AiLab.StructuredOutput` | JSON schema ile tip güvenli çıktı | ⬜ |
+| 1 | `AiLab.ChatBasics` | Temel çağrı, streaming, token ve süre ölçümü, `ChatOptions` | ✅ |
+| 2 | `AiLab.StructuredOutput` | JSON schema ile tip güvenli çıktı, doğrulama, retry | ✅ |
 | 3 | `AiLab.ToolCalling` | Modele C# metodu çağırtma | ⬜ |
 | 4 | `AiLab.Resilience` | Timeout, retry, rate limit, logging middleware | ⬜ |
-| 5 | `AiLab.Rag` | pgvector ile embedding + hybrid search | ⬜ |
+| 5 | `AiLab.Rag` | Embedding + vektör arama ile kendi verini kullandırma | ⬜ |
 | 6 | `AiLab.Evals` | Cevap kalitesini ölçme | ⬜ |
 
-## Notlar — LLM temelleri
+## Temel kavramlar
 
-1. **LLM bir sonraki token'ı tahmin eden fonksiyondur.** Streaming bu yüzden var.
-2. **Her şey token ile ölçülür.** Türkçe, İngilizceye göre ~1.5-2 kat daha fazla
-   token tüketir — system prompt'u İngilizce yazmak gerçek bir maliyet optimizasyonudur.
-3. **Model dondurulmuştur, öğrenmez.** Ağırlıklar inference sırasında değişmez.
-   Kendi verini kullandırmak için modeli eğitmezsin, veriyi prompt'a koyarsın (RAG).
-4. **API stateless'tır.** Konuşma geçmişini uygulama tutar; her istekte tamamı
-   tekrar gönderilir. Uzun sohbet = artan maliyet + context window sınırı.
-5. **Aynı girdi aynı çıktıyı vermez.** `Assert.Equal` ile test edilmez, eval ile ölçülür.
-6. **Halüsinasyon bug değil, normal çalışmadır.**
+1. **LLM, bir sonraki token'ı tahmin eden bir fonksiyondur.** Streaming bu yüzden vardır.
+2. **Her şey token ile ölçülür.** Türkçe metin, İngilizceye göre yaklaşık 1,5-2 kat fazla token tüketir.
+3. **Model dondurulmuştur, öğrenmez.** Kendi verinizi kullandırmak için modeli eğitmezsiniz; veriyi istek anında gönderirsiniz (RAG).
+4. **API stateless'tır.** Konuşma geçmişini uygulama tutar ve her istekte tamamını gönderir. Uzun konuşma = artan maliyet.
+5. **Aynı girdi aynı çıktıyı vermez.** Bu yüzden `Assert.Equal` ile test edilmez, eval ile ölçülür.
+6. **Halüsinasyon bir hata değil, normal çalışma biçimidir.** Mühendislik işi, modelin yanlış yapabileceği alanı daraltmaktır.
 
-### Ölçülen: düşünme modunun maliyeti
+## Adım 2'de ölçülenler
 
-`qwen3.5` bir thinking modeli. Düşünme token'ları üretilir ama kullanıcıya
-gösterilmez — yine de süre ve para harcar.
+Bu adımda yapılan deneyler ve sonuçları:
+
+### Düşünme modunun maliyeti
+
+`qwen3.5` bir *thinking* modeli. Düşünme token'ları üretilir ama kullanıcıya gösterilmez; yine de süre ve para harcar.
 
 | | Think açık | Think kapalı |
 |---|---|---|
@@ -71,23 +69,52 @@ gösterilmez — yine de süre ve para harcar.
 | Toplam süre | 38.110 ms | 4.922 ms |
 | Output token | 2.158 | 243 |
 
-Ollama'nın `think` parametresi yalnızca **kendi API'sinde** çalışır;
-OpenAI uyumlu `/v1` endpoint'i bu alanı sessizce yok sayar. Bu yüzden
-Ollama tarafında `OllamaSharp` kullanıyoruz.
+Ollama'nın `think` parametresi yalnızca kendi API'sinde çalışır; OpenAI uyumlu `/v1` endpoint'i bu alanı sessizce yok sayar.
 
-### Canlı halüsinasyon örneği
+### Şemanın hangi kısmı zorlanıyor?
 
-Model, N+1 sorusuna cevap verirken `Microsoft.EntityFrameworkCore.Profiler`
-paketini önerdi. NuGet'e sorulduğunda: **HTTP 404, böyle bir paket yok.**
-Gerçek paket adlarındaki (`.SqlServer`, `.Design`, `.Tools`) örüntüyü
-kullanıp yeni bir isim uydurdu.
+JSON schema'nın her kuralı aynı ölçüde uygulanmaz:
 
-**Kural:** LLM'in verdiği her somut bilgiyi (paket adı, komut parametresi,
-API metodu) doğrula.
+| Şemadaki kural | Zorlanıyor mu? |
+|---|---|
+| Alan adları | ✅ |
+| Tipler (`integer`, `boolean`) | ✅ |
+| `enum` seçenekleri | ✅ |
+| `required` listesi | ✅ |
+| `minimum` / `maximum` | ❌ |
 
-## Sertifika hedefi
+Sebep: tip ve seçenek kontrolü üretim sırasında yapılabilir, sayı aralığı kontrolü ise sayı tamamlandıktan sonra gerekir.
 
-- **AI-200** — Azure AI Cloud Developer Associate (backend odaklı, 83 USD / TR)
-- **AI-103** — Azure AI Apps and Agents Developer Associate (Foundry + agent, 83 USD / TR)
+**Pratik sonuç:** Kısıtlı bir değer kümesi istiyorsanız `int` + `[Range]` yerine `enum` kullanın.
 
-İkisi de Python bekliyor; C# ile sınava girilmiyor.
+### `required` olmadan alanlar sessizce kayboluyor
+
+`required` belirtilmeyen alanları model yazmayabilir. Yazmadığında C# varsayılan değeri atar:
+
+| Alan tipi | Gelmezse | Sonuç |
+|---|---|---|
+| `enum` | `0` | Tanımsız değer, doğrulama yakalar |
+| `bool` | `false` | **Sessizce "hayır" olur** |
+
+İkincisi tehlikeli: modelin hiç cevaplamadığı bir soruyu "hayır demiş" sanırsınız. Alanları `required` yapmak bu sınıf hatayı tamamen kaldırdı.
+
+| | `required` yok | `required` var |
+|---|---|---|
+| Başarılı analiz | 2/4 | **4/4** |
+| Toplam model çağrısı | 9 | **5** |
+
+### Açıklamalar `[Description]` ile yazılır
+
+XML yorumu (`///`) JSON schema'ya dahil **edilmez**, model onu hiç görmez. Modelin bilmesi gereken her kural `[Description]` attribute'una yazılmalıdır.
+
+Ayrıca enum'lar şemaya **metin** olarak gider. Bu yüzden açıklama, sayılardan değil seçenek isimlerinden bahsetmelidir.
+
+### Halüsinasyon örneği
+
+Model, EF Core'da N+1 problemiyle ilgili bir soruya cevap verirken `Microsoft.EntityFrameworkCore.Profiler` paketini önerdi. NuGet'e sorulduğunda: **HTTP 404, böyle bir paket yok.** Gerçek paket adlarındaki örüntüyü (`.SqlServer`, `.Design`, `.Tools`) kullanıp yeni bir isim uydurmuştu.
+
+Modelin verdiği her somut bilgi (paket adı, komut parametresi, API metodu) doğrulanmalıdır.
+
+## Lisans
+
+MIT

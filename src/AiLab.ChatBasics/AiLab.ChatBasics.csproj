@@ -16,4 +16,8 @@
     <PackageReference Include="OllamaSharp" Version="5.5.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\AiLab.Shared\AiLab.Shared.csproj" />
+  </ItemGroup>
+
 </Project>

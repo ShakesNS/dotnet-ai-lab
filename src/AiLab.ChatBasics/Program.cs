@@ -1,14 +1,12 @@
-﻿using System.ClientModel;
+﻿using AiLab.Shared;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
-using OllamaSharp;
-using OpenAI;
 
 // ---------------------------------------------------------------------------
-// ADIM 1 - Microsoft.Extensions.AI ile temel LLM cagrisi
+// ADIM 1 - Temel LLM cagrisi
 //
-// Amac: IChatClient soyutlamasini tanimak. Saglayici degisse bile asagidaki
-// is mantigi AYNI kalir.
+// Ogrenilen: IChatClient soyutlamasi, konusma gecmisi, streaming,
+//            token/maliyet olcumu, ChatOptions.
 // ---------------------------------------------------------------------------
 
 var config = new ConfigurationBuilder()
@@ -16,44 +14,17 @@ var config = new ConfigurationBuilder()
     .AddEnvironmentVariables()
     .Build();
 
-var provider = config["Provider"] ?? "ollama";
+// Saglayiciyi bilen tek yer: AiLab.Shared/ChatClientFactory.cs
+var (chat, model) = ChatClientFactory.Create(config);
+var options = ChatClientFactory.DefaultOptions(temperature: 0.3f, maxTokens: 600);
 
-IChatClient chat;
-string modelId;
-
-try
-{
-    (chat, modelId) = CreateChatClient(provider, config);
-}
-catch (InvalidOperationException ex)
-{
-    Console.Error.WriteLine(ex.Message);
-    return 1;
-}
-
-// -- ChatOptions: modelin davranisini ayarladigin yer --
-var options = new ChatOptions
-{
-    // 0'a yakin = tutarli ve tahmin edilebilir. 1'e yakin = yaratici ve savruk.
-    // Veri cikarma / siniflandirma islerinde dusuk tut.
-    Temperature = 0.3f,
-
-    // Maliyet ve sure tavani. Model bu sayiyi asamaz.
-    MaxOutputTokens = 600,
-
-    // Saglayiciya ozel ayar: Ollama'nin "think" parametresi.
-    // Standart OpenAI API'sinde boyle bir alan yok, bu yuzden
-    // AdditionalProperties ile geciyoruz.
-    AdditionalProperties = new AdditionalPropertiesDictionary { ["think"] = false }
-};
-
-Console.WriteLine($"Saglayici : {provider}");
-Console.WriteLine($"Model     : {modelId}");
-Console.WriteLine($"Temp      : {options.Temperature} | MaxTokens: {options.MaxOutputTokens} | Think: false");
+Console.WriteLine($"Model : {model}");
+Console.WriteLine($"Temp  : {options.Temperature} | MaxTokens: {options.MaxOutputTokens} | Think: false");
 Console.WriteLine(new string('-', 60));
 
 // -- Konusma gecmisi --
-// LLM API'si stateless'tir. Model hicbir sey hatirlamaz; gecmisi BIZ tutuyoruz.
+// LLM API'si stateless'tir. Model hicbir sey hatirlamaz; gecmisi BIZ tutuyoruz
+// ve her istekte tamami tekrar gonderiliyor.
 List<ChatMessage> messages =
 [
     new(ChatRole.System, """
@@ -109,44 +80,3 @@ Console.WriteLine($"""
     Ilk token  : {firstToken?.TotalMilliseconds:F0} ms   (kullanici bu kadar bekliyor)
     Toplam     : {(DateTimeOffset.UtcNow - started).TotalMilliseconds:F0} ms
     """);
-
-return 0;
-
-
-// ---------------------------------------------------------------------------
-// SAGLAYICI FABRIKASI
-// Projenin tamaminda saglayiciyi bilen TEK yer burasi.
-// ---------------------------------------------------------------------------
-static (IChatClient, string) CreateChatClient(string provider, IConfiguration config)
-{
-    switch (provider.ToLowerInvariant())
-    {
-        // Lokal model, Ollama'nin KENDI API'si uzerinden.
-        // OpenAI uyumlu endpoint yerine bunu kullaniyoruz, cunku "think"
-        // gibi saglayiciya ozel ayarlar sadece burada calisiyor.
-        case "ollama":
-        {
-            var model = config["Ollama:Model"] ?? "qwen3.5:9b";
-            var endpoint = config["Ollama:Endpoint"] ?? "http://localhost:11434";
-
-            IChatClient client = new OllamaApiClient(new Uri(endpoint), model);
-            return (client, model);
-        }
-
-        // Ucretli bulut saglayici.
-        case "openai":
-        {
-            var key = config["OpenAI:ApiKey"]
-                ?? throw new InvalidOperationException(
-                    "OpenAI:ApiKey bulunamadi. dotnet user-secrets set \"OpenAI:ApiKey\" \"<key>\"");
-
-            var model = config["OpenAI:Model"] ?? "gpt-4o-mini";
-            var client = new OpenAIClient(new ApiKeyCredential(key));
-
-            return (client.GetChatClient(model).AsIChatClient(), model);
-        }
-
-        default:
-            throw new InvalidOperationException($"Bilinmeyen saglayici: {provider}");
-    }
-}
